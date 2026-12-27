@@ -10,12 +10,15 @@
   #review { width: 100%; background: #1a7f37; color: #fff; border: 0; margin: 8px 0; }
   #start { width: 100%; background: #1a5fb4; color: #fff; border: 0; }
   #reader { margin: 12px 0; }
+  #flash { position: fixed; inset: 0; background: #2ecc40; opacity: 0; pointer-events: none; z-index: 10; }
+  #flash.on { opacity: 0.55; }
   #message { min-height: 1.5em; font-weight: 600; }
   li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #ddd; font-size: 1.2rem; }
   ul { list-style: none; padding: 0; }
 </style>
 </head>
 <body>
+<div id="flash"></div>
 <h2>Homework scanner</h2>
 <button id="start">Start camera</button>
 <div id="reader"></div>
@@ -61,7 +64,10 @@
 
   function beep() {
     if (navigator.vibrate) navigator.vibrate(80);
+    el('flash').className = 'on';
+    setTimeout(function () { el('flash').className = ''; }, 180);
     if (!audio) return;
+    if (audio.state !== 'running') audio.resume();
     var tone = audio.createOscillator();
     tone.frequency.value = 880;
     tone.connect(audio.destination);
@@ -88,6 +94,8 @@
       el('message').textContent = 'The scanner did not load. Check the internet and reload.';
       return;
     }
+    // iPhone: let the beep play even when the phone is on silent.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (Ctx) audio = new Ctx();
     el('start').disabled = true;
