@@ -7,6 +7,7 @@
 <style>
   body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 480px; padding: 12px; }
   button { font-size: 1rem; padding: 12px 16px; border-radius: 8px; border: 1px solid #888; background: #fff; color: #111; }
+  #review { width: 100%; background: #1a7f37; color: #fff; border: 0; margin: 8px 0; }
   #start { width: 100%; background: #1a5fb4; color: #fff; border: 0; }
   #reader { margin: 12px 0; }
   #message { min-height: 1.5em; font-weight: 600; }
@@ -21,6 +22,8 @@
 <p id="message"></p>
 <p><strong id="count">0</strong> scanned <button id="clear">Clear list</button></p>
 <ul id="list"></ul>
+<button id="review">Review and send to sheet</button>
+<button id="link">Change review link</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <script>
@@ -104,6 +107,27 @@
     save();
     render();
   };
+
+  function askLink() {
+    var value = prompt('Paste your review page link (it ends with /exec)');
+    if (value === null) return '';
+    value = value.trim();
+    if (!/^https:\/\/script\.google\.com\/[^?#]+\/exec$/.test(value)) {
+      alert('That is not a review page link.');
+      return '';
+    }
+    try { localStorage.setItem('hw-link', value); } catch (e) {}
+    return value;
+  }
+
+  el('review').onclick = function () {
+    var link = '';
+    try { link = localStorage.getItem('hw-link') || ''; } catch (e) {}
+    if (!link) link = askLink();
+    if (link) location.href = link + '?codes=' + encodeURIComponent(codes.join(','));
+  };
+
+  el('link').onclick = askLink;
 
   render();
 </script>
