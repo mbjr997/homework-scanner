@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homework scanner</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0 auto; max-width: 480px; padding: 12px; }
+  button { font-size: 1rem; padding: 12px 16px; border-radius: 8px; border: 1px solid #888; background: #fff; color: #111; }
+  #start { width: 100%; background: #1a5fb4; color: #fff; border: 0; }
+  #reader { margin: 12px 0; }
+  #message { min-height: 1.5em; font-weight: 600; }
+  li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #ddd; font-size: 1.2rem; }
+  ul { list-style: none; padding: 0; }
+</style>
+</head>
+<body>
+<h2>Homework scanner</h2>
+<button id="start">Start camera</button>
+<div id="reader"></div>
+<p id="message"></p>
+<p><strong id="count">0</strong> scanned <button id="clear">Clear list</button></p>
+<ul id="list"></ul>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+  var KEY = 'hw-scanned';
+  var codes = [];
+  try { codes = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) {}
+  var audio = null;
+  var lastText = '';
+
+  function el(id) { return document.getElementById(id); }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(codes)); } catch (e) {}
+  }
+
+  function render() {
+    el('count').textContent = codes.length;
+    el('list').textContent = '';
+    codes.slice().reverse().forEach(function (code) {
+      var item = document.createElement('li');
+      var label = document.createElement('span');
+      var remove = document.createElement('button');
+      label.textContent = code;
+      remove.textContent = 'Remove';
+      remove.onclick = function () {
+        codes = codes.filter(function (c) { return c !== code; });
+        lastText = '';
+        save();
+        render();
+      };
+      item.append(label, remove);
+      el('list').append(item);
+    });
+  }
+
+  function beep() {
+    if (navigator.vibrate) navigator.vibrate(80);
+    if (!audio) return;
+    var tone = audio.createOscillator();
+    tone.frequency.value = 880;
+    tone.connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.12);
+  }
+
+  function onScan(text) {
+    if (text === lastText) return;
+    lastText = text;
+    var match = /^HW:([A-Z]-\d{2,})$/.exec(text);
+    if (!match) { el('message').textContent = 'Not a homework sticker'; return; }
+    var code = match[1];
+    if (codes.indexOf(code) !== -1) { el('message').textContent = code + ' is already in the list'; return; }
+    codes.push(code);
+    save();
+    render();
+    beep();
+    el('message').textContent = 'Added ' + code;
+  }
+
+  el('start').onclick = function () {
+    if (typeof Html5Qrcode === 'undefined') {
+      el('message').textContent = 'The scanner did not load. Check the internet and reload.';
+      return;
+    }
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audio = new Ctx();
+    el('start').disabled = true;
+    new Html5Qrcode('reader')
+      .start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } }, onScan)
+      .then(function () { el('start').hidden = true; })
+      .catch(function (error) {
+        el('start').disabled = false;
+        el('message').textContent = 'Camera error: ' + error;
+      });
+  };
+
+  el('clear').onclick = function () {
+    if (!confirm('Clear the whole list?')) return;
+    codes = [];
+    lastText = '';
+    save();
+    render();
+  };
+
+  render();
+</script>
+</body>
+</html>
